@@ -21,7 +21,52 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
  */
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
-{
+{   int r, c, i, k;
+    int tmp[8];
+
+    for (c = 0; c < M; c += 8) {
+        for (r = 0; r < N; r += 8) {
+            if (M != 64 || N != 64) {
+                for (i = r; i < r + 8 && i < N; ++i) {
+                    for (k = 0; k < 8 && c + k < M; ++k)
+                        tmp[k] = A[i][c + k];
+
+                    for (k = 0; k < 8 && c + k < M; ++k)
+                        B[c + k][i] = tmp[k];
+                }
+                continue;
+            }
+
+            for (i = 0; i < 4; ++i) {
+                for (k = 0; k < 8; ++k)
+                    tmp[k] = A[r + i][c + k];
+
+                for (k = 0; k < 4; ++k) {
+                    B[c + k][r + i]     = tmp[k];
+                    B[c + k][r + 4 + i] = tmp[4 + k];
+                }
+            }
+            
+            for (i = 0; i < 4; ++i) {
+                for (k = 0; k < 4; ++k)
+                    tmp[k] = A[r + 4 + k][c + i];
+                for (k = 0; k < 4; ++k)
+                    tmp[4 + k] = B[c + i][r + 4 + k];
+
+                for (k = 0; k < 4; ++k)
+                    B[c + i][r + 4 + k] = tmp[k];
+                for (k = 0; k < 4; ++k)
+                    B[c + 4 + i][r + k] = tmp[4 + k];
+            }
+
+            for (i = 4; i < 8; ++i) {
+                for (k = 4; k < 8; ++k)
+                    tmp[k] = A[r + i][c + k];
+                for (k = 4; k < 8; ++k)
+                    B[c + k][r + i] = tmp[k];
+            }
+        }
+    }
 }
 
 /*
